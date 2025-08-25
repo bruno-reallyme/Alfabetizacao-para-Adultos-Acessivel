@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alfabetização para Adultos – Acessível com Áudio</title>
+  <meta name="description" content="Página de alfabetização com leitura em voz alta, guia automático, sons de feedback e acessibilidade."/>
+
+  <style>
+    :root {
+      --bg: #f0f8ff;
+      --fg: #1f2937;
+      --brand: #007bff;
+      --brand-2: #0ea5e9;
+      --ok: #16a34a;
+      --warn: #f59e0b;
+      --error: #dc2626;
+      --card: #ffffff;
+      --radius: 16px;
+      --shadow: 0 6px 18px rgba(0,0,0,.08);
+      --focus: 3px solid #fb923c;
+    }
+
+    @font-face {
+      font-family: 'OpenDyslexic';
+      src: url('https://raw.githubusercontent.com/antijingoist/opendyslexic-webfont/master/OpenDyslexic-Regular.woff2') format('woff2');
+      font-display: swap;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin:0; padding:0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #fff; padding: 20px; text-align: center; position: sticky; top: 0; z-index: 1000; box-shadow: var(--shadow);
+    }
+
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top:10px; }
+    .btn { border: 0; padding: 10px 14px; border-radius: 999px; cursor: pointer; font-weight: 700; background: #fff; color: var(--brand); box-shadow: var(--shadow); }
+    .btn:focus { outline: var(--focus); }
+
+    select, input[type="range"] { padding: 8px; border-radius: 12px; border: 1px solid #cbd5e1; }
+    #vozSelect { min-width: 220px; }
+
+    main { max-width: 1100px; margin: 20px auto; padding: 0 16px 40px; }
+
+    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-bottom:16px; }
+
+    .letter-big { font-size: clamp(64px, 10vw, 160px); font-weight: 900; display: flex; gap: .25em; justify-content: center; align-items: baseline; }
+    .letter-big .up { color: var(--brand); }
+    .letter-big .low { color: var(--error); }
+
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .quiz-options { display: grid; grid-template-columns: repeat(3, minmax(70px, 1fr)); gap: 8px; margin-top: 8px; }
+    .quiz-options .btn { padding: 16px; font-size: 22px; }
+
+    .feedback { margin-top: 10px; font-weight: 800; }
+
+    .sample-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
+
+    .input-row { display: flex; gap: 8px; align-items: center; }
+    input[type="text"] { flex: 1; padding: 12px 14px; border-radius: 12px; border: 1px solid #cbd5e1; font-size: 18px; }
+
+    .progress { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 12px 0; }
+    .progress > div { height: 10px; width: 0%; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .4s; }
+
+    /* Alto contraste */
+    body.alto-contraste { background: #000; color: #fff; }
+    body.alto-contraste .card { background: #111; color: #fff; border: 1px solid #fff; }
+    body.alto-contraste .btn { background: #fff; color: #000; }
+    body.fonte-dislexia { font-family: OpenDyslexic, system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <a class="sr-only" href="#conteudo">Pular para o conteúdo</a>
+  <header>
+    <h1>Alfabeto para Adultos – com áudio</h1>
+    <p>Aprenda a ler e escrever com narração, atividades e guias automáticos.</p>
+    <div class="toolbar" role="toolbar" aria-label="Ferramentas de acessibilidade">
+      <button id="btnAumentar" class="btn" aria-label="Aumentar fonte">A+</button>
+      <button id="btnDiminuir" class="btn" aria-label="Diminuir fonte">A-</button>
+      <button id="btnContraste" class="btn" aria-pressed="false">Alto Contraste</button>
+      <button id="btnDislexia" class="btn" aria-pressed="false">Fonte Disléxica</button>
+      <button id="btnLerPagina" class="btn" aria-label="Ler a página inteira">🔊 Ler Página</button>
+      <button id="btnAuto" class="btn" aria-pressed="false" aria-label="Modo automático de estudo">▶️ Modo Automático</button>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <section class="card" aria-labelledby="titLetra">
+      <div class="controls" style="justify-content: space-between; margin-bottom: .5rem;">
+        <div class="controls">
+          <button id="btnAnterior" class="btn" aria-label="Letra anterior">⬅️ Anterior</button>
+          <button id="btnProximo" class="btn" aria-label="Próxima letra">Próximo ➡️</button>
+        </div>
+        <div class="controls">
+          <label for="vozSelect" class="sr-only">Selecionar voz</label>
+          <select id="vozSelect" aria-label="Selecionar voz para leitura"></select>
+          <label for="velocidade" class="sr-only">Velocidade da fala</label>
+          <input type="range" id="velocidade" min="0.6" max="1.6" step="0.1" value="1" aria-label="Velocidade da fala" />
+        </div>
+      </div>
+      <h2 id="titLetra">Letra do Dia: <span id="nomeLetra"></span></h2>
+      <div class="letter-big" aria-live="polite" aria-atomic="true">
+        <span class="up" id="letraMaiuscula">A</span>
+        <span class="low" id="letraMinuscula">a</span>
+      </div>
+      <div class="controls" role="group" aria-label="Controles de áudio da letra">
+        <button id="btnOuvirLetra" class="btn">🔊 Ouvir a letra</button>
+        <button id="btnOuvirExemplo" class="btn">🔊 Ouvir exemplos</button>
+      </div>
+      <div class="progress" aria-label="Progresso no alfabeto" aria-live="polite"><div id="progresso"></div></div>
+    </section>
+
+    <div class="card" aria-labelledby="titQuiz">
+      <h2 id="titQuiz">Quiz da Letra</h2>
+      <p>Ouça e escolha a opção correta:</p>
+      <div class="controls">
+        <button id="btnFalarPergunta" class="btn">🔊 Falar pergunta</button>
+      </div>
+      <div id="opcoesQuiz" class="quiz-options" role="list"></div>
+      <div id="feedbackQuiz" class="feedback" aria-live="assertive"></div>
+    </div>
+
+    <div class="card" aria-labelledby="titPalavras">
+      <h2 id="titPalavras">Formando Palavras</h2>
+      <p>Digite uma palavra que comece com a letra <strong><span id="letraAtualPalavra"></span></strong> e ouça a leitura.</p>
+      <div class="input-row">
+        <input id="inputPalavra" type="text" inputmode="latin" aria-label="Escreva uma palavra" placeholder="Ex.: abacaxi" />
+        <button id="btnVerificar" class="btn">Verificar</button>
+        <button id="btnLerDigitado" class="btn">🔊 Ler texto</button>
+      </div>
+      <div id="feedbackPalavra" class="feedback" aria-live="polite"></div>
+      <div class="sample-words" id="palavrasExemplo" aria-label="Palavras de exemplo"></div>
+    </div>
+  </main>
+
+  <footer class="card" style="max-width:1100px; margin: 0 auto 40px;">
+    <p>Criado por <strong>Bruno Reallyme</strong> com foco em acessibilidade e inclusão. © 2024</p>
+  </footer>
+
+  <script>
+    // =========================
+    // Dados
+    // =========================
+    const alfabeto = [
+      { letra: 'A', som: 'a.mp3', palavras: ['abacaxi', 'anel', 'amor'] },
+      { letra: 'B', som: 'b.mp3', palavras: ['bola', 'borboleta', 'barco'] },
+      { letra: 'C', som: 'c.mp3', palavras: ['casa', 'cavalo', 'cachorro'] },
+      { letra: 'D', som: 'd.mp3', palavras: ['dado', 'dinheiro', 'dedo'] },
+      { letra: 'E', som: 'e.mp3', palavras: ['elefante', 'escola', 'estrela'] },
+      { letra: 'F', som: 'f.mp3', palavras: ['faca', 'fogo', 'formiga'] },
+      { letra: 'G', som: 'g.mp3', palavras: ['gato', 'goma', 'garganta'] },
+      { letra: 'H', som: 'h.mp3', palavras: ['helicóptero', 'hospital', 'hora'] },
+      { letra: 'I', som: 'i.mp3', palavras: ['ilha', 'igreja', 'irmão'] },
+      { letra: 'J', som: 'j.mp3', palavras: ['janela', 'jardim', 'jornal'] },
+      { letra: 'K', som: 'k.mp3', palavras: ['kiwi', 'karaokê', 'kung-fu'] },
+      { letra: 'L', som: 'l.mp3', palavras: ['livro', 'lua', 'lápis'] },
+      { letra: 'M', som: 'm.mp3', palavras: ['macaco', 'mesa', 'mulher'] },
+      { letra: 'N', som: 'n.mp3', palavras: ['navio', 'noite', 'nuvem'] },
+      { letra: 'O', som: 'o.mp3', palavras: ['olho', 'ovo', 'onça'] },
+      { letra: 'P', som: 'p.mp3', palavras: ['pato', 'pai', 'papel'] },
+      { letra: 'Q', som: 'q.mp3', palavras: ['queijo', 'quarto', 'quero'] },
+      { letra: 'R', som: 'r.mp3', palavras: ['rato', 'rio', 'rua'] },
+      { letra: 'S', som: 's.mp3', palavras: ['sol', 'sapo', 'sapato'] },
+      { letra: 'T', som: 't.mp3', palavras: ['tatu', 'telefone', 'teclado'] },
+      { letra: 'U', som: 'u.mp3', palavras: ['uva', 'unha', 'urso'] },
+      { letra: 'V', som: 'v.mp3', palavras: ['vaca', 'vela', 'violão'] },
+      { letra: 'W', som: 'w.mp3', palavras: ['web', 'wifi', 'wafer'] },
+      { letra: 'X', som: 'x.mp3', palavras: ['xícara', 'xilofone', 'xadrez'] },
+      { letra: 'Y', som: 'y.mp3', palavras: ['yoga', 'yakisoba', 'YouTube'] },
+      { letra: 'Z', som: 'z.mp3', palavras: ['zebra', 'zebu', 'zumbido'] }
+    ];
+
+    // =========================
+    // Estado
+    // =========================
+    let indiceAtual = parseInt(localStorage.getItem('indiceAtual') || '0', 10);
+    let tamanhoFonte = parseFloat(getComputedStyle(document.body).fontSize) || 18;
+
+    // =========================
+    // TTS
+    // =========================
+    const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+    let selectedVoice = null;
+
+    function obterVozesPT() {
+      if (!synth) return [];
+      const all = synth.getVoices();
+      const preferidas = all.filter(v => /pt|brazil|brasil/i.test(`${v.lang} ${v.name}`));
+      return preferidas.length ? preferidas : all;
+    }
+
+    function popularSelectVozes() {
+      const select = document.getElementById('vozSelect');
+      if (!select) return;
+      select.innerHTML = '';
+      const voices = obterVozesPT();
+      voices.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.name; opt.textContent = `${v.name} (${v.lang})`;
+        select.appendChild(opt);
+      });
+      if (!selectedVoice && voices.length) {
+        selectedVoice = voices.find(v => /pt-BR/i.test(v.lang)) || voices[0];
+      }
+      if (selectedVoice) select.value = selectedVoice.name;
+    }
+
+    if (synth) {
+      synth.onvoiceschanged = popularSelectVozes;
+      // Fallback de popularização (alguns navegadores atrasam a lista)
+      let tentativas = 0; const iv = setInterval(() => {
+        tentativas++; popularSelectVozes();
+        if (tentativas > 10 || (document.getElementById('vozSelect').options.length > 0)) clearInterval(iv);
+      }, 300);
+    }
+
+    function falar(texto, opts = {}) {
+      if (!texto || !synth) return Promise.resolve();
+      return new Promise(resolve => {
+        try {
+          const u = new SpeechSynthesisUtterance(texto);
+          const vel = parseFloat(document.getElementById('velocidade').value || '1');
+          u.rate = Math.max(.6, Math.min(1.6, opts.rate || vel));
+          u.pitch = opts.pitch || 1; u.volume = opts.volume || 1;
+          if (!selectedVoice) {
+            const voices = obterVozesPT();
+            selectedVoice = voices.find(v => /pt-BR/i.test(v.lang)) || voices[0] || null;
+          }
+          if (selectedVoice) u.voice = selectedVoice;
+          u.onend = resolve; u.onerror = resolve;
+          synth.speak(u);
+        } catch(e){ resolve(); }
+      });
+    }
+
+    function stopFalar() { if (synth) synth.cancel(); }
+
+    // =========================
+    // Earcons
+    // =========================
+    function beep({ freq = 880, dur = 0.12, type = 'sine', vol = 0.05 } = {}) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx(); const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = vol; o.connect(g).connect(ctx.destination);
+      o.start(); setTimeout(() => { try{o.stop();}catch{} ctx.close(); }, dur * 1000);
+    }
+    const earconOK = () => { beep({ freq: 1040, dur: .08 }); setTimeout(()=>beep({ freq: 1480, dur:.08 }), 90); };
+    const earconERR = () => { beep({ freq: 280, dur: .12, type:'square' }); setTimeout(()=>beep({ freq: 180, dur:.12, type:'square' }), 120); };
+    const earconNAV = () => { beep({ freq: 680, dur: .05 }); };
+
+    // =========================
+    // Elementos
+    // =========================
+    const nomeLetra = document.getElementById('nomeLetra');
+    const letraMaiuscula = document.getElementById('letraMaiuscula');
+    const letraMinuscula = document.getElementById('letraMinuscula');
+    const letraAtualPalavra = document.getElementById('letraAtualPalavra');
+    const progresso = document.getElementById('progresso');
+    const opcoesQuiz = document.getElementById('opcoesQuiz');
+    const feedbackQuiz = document.getElementById('feedbackQuiz');
+    const palavrasExemploDiv = document.getElementById('palavrasExemplo');
+    const inputPalavra = document.getElementById('inputPalavra');
+    const feedbackPalavra = document.getElementById('feedbackPalavra');
+
+    // =========================
+    // Acessibilidade (botões)
+    // =========================
+    document.getElementById('btnAumentar').addEventListener('click', () => {
+      tamanhoFonte += 2; document.body.style.fontSize = `${tamanhoFonte}px`; earconNAV();
+    });
+    document.getElementById('btnDiminuir').addEventListener('click', () => {
+      tamanhoFonte = Math.max(12, tamanhoFonte - 2); document.body.style.fontSize = `${tamanhoFonte}px`; earconNAV();
+    });
+    document.getElementById('btnContraste').addEventListener('click', (e) => {
+      document.body.classList.toggle('alto-contraste');
+      const pressed = document.body.classList.contains('alto-contraste');
+      e.currentTarget.setAttribute('aria-pressed', String(pressed));
+      earconNAV();
+    });
+    document.getElementById('btnDislexia').addEventListener('click', (e) => {
+      document.body.classList.toggle('fonte-dislexia');
+      const pressed = document.body.classList.contains('fonte-dislexia');
+      e.currentTarget.setAttribute('aria-pressed', String(pressed));
+      earconNAV();
+    });
+
+    document.getElementById('vozSelect').addEventListener('change', (e) => {
+      const name = e.target.value; if (synth) selectedVoice = synth.getVoices().find(v => v.name === name) || selectedVoice;
+    });
+
+    document.getElementById('btnAnterior').addEventListener('click', () => {
+      if (indiceAtual > 0) { indiceAtual--; salvarPosicao(); carregarLetra(); feedbackQuiz.textContent = ''; feedbackPalavra.textContent = ''; earconNAV(); }
+    });
+    document.getElementById('btnProximo').addEventListener('click', () => {
+      if (indiceAtual < alfabeto.length - 1) { indiceAtual++; salvarPosicao(); carregarLetra(); feedbackQuiz.textContent = ''; feedbackPalavra.textContent = ''; earconNAV(); }
+    });
+
+    document.getElementById('btnOuvirLetra').addEventListener('click', async () => {
+      const item = alfabeto[indiceAtual];
+      try {
+        const audio = new Audio(`audios/${item.som}`);
+        let fallbackTTS = setTimeout(()=>falar(`Letra ${item.letra}. ${item.letra}`), 800);
+        audio.addEventListener('canplaythrough', () => { clearTimeout(fallbackTTS); audio.play().catch(()=>{}); });
+        audio.addEventListener('error', () => { clearTimeout(fallbackTTS); falar(`Letra ${item.letra}. ${item.letra}`); });
+      } catch { await falar(`Letra ${item.letra}. ${item.letra}`); }
+    });
+
+    document.getElementById('btnOuvirExemplo').addEventListener('click', async () => {
+      const { letra, palavras } = alfabeto[indiceAtual];
+      await falar(`Palavras com a letra ${letra}: ${palavras.join(', ')}.`);
+    });
+
+    // Ler página inteira (guia)
+    document.getElementById('btnLerPagina').addEventListener('click', async () => {
+      await lerPagina();
+    });
+
+    // Modo automático
+    let modoAuto = false;
+    document.getElementById('btnAuto').addEventListener('click', async (e) => {
+      modoAuto = !modoAuto; e.currentTarget.setAttribute('aria-pressed', String(modoAuto));
+      if (modoAuto) { executarAuto(); } else { stopFalar(); }
+    });
+
+    async function executarAuto() {
+      while (modoAuto) {
+        await lerPagina();
+        await falar('Vamos para a próxima letra.');
+        if (indiceAtual < alfabeto.length - 1) {
+          indiceAtual++; salvarPosicao(); carregarLetra();
+        } else {
+          await falar('Fim do alfabeto. Vamos recomeçar.');
+          indiceAtual = 0; salvarPosicao(); carregarLetra();
+        }
+      }
+    }
+
+    // =========================
+    // Conteúdo dinâmico
+    // =========================
+    function salvarPosicao(){ localStorage.setItem('indiceAtual', String(indiceAtual)); }
+
+    function carregarLetra(){
+      const item = alfabeto[indiceAtual];
+      nomeLetra.textContent = item.letra;
+      letraMaiuscula.textContent = item.letra.toUpperCase();
+      letraMinuscula.textContent = item.letra.toLowerCase();
+      letraAtualPalavra.textContent = item.letra.toUpperCase();
+      montarQuiz(item);
+      montarPalavras(item);
+      atualizarProgresso();
+    }
+
+    function atualizarProgresso(){
+      const pct = ((indiceAtual+1) / alfabeto.length) * 100; progresso.style.width = pct + '%';
+    }
+
+    function montarQuiz(letraCorreta){
+      opcoesQuiz.innerHTML = ''; feedbackQuiz.textContent = '';
+      const opcoes = new Set([letraCorreta.letra]);
+      while (opcoes.size < 3) {
+        const r = alfabeto[Math.floor(Math.random()*alfabeto.length)].letra;
+        opcoes.add(r);
+      }
+      [...opcoes].sort(()=>Math.random()-0.5).forEach(op => {
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = op; b.setAttribute('role','listitem');
+        b.addEventListener('click', () => {
+          if (op === letraCorreta.letra) {
+            feedbackQuiz.textContent = 'Parabéns! Resposta correta!'; feedbackQuiz.style.color = 'var(--ok)'; earconOK();
+          } else {
+            feedbackQuiz.textContent = `Ops! A letra correta é ${letraCorreta.letra}. Tente novamente!`; feedbackQuiz.style.color = 'var(--error)'; earconERR();
+          }
+        });
+        b.addEventListener('mouseenter', () => falar(op));
+        opcoesQuiz.appendChild(b);
+      });
+    }
+
+    function montarPalavras(item){
+      palavrasExemploDiv.innerHTML = '';
+      item.palavras.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'btn'; btn.textContent = p;
+        btn.addEventListener('click', () => falar(p));
+        palavrasExemploDiv.appendChild(btn);
+      });
+    }
+
+    // Entrada e verificação de palavra
+    document.getElementById('btnVerificar').addEventListener('click', () => {
+      const palavra = (inputPalavra.value || '').trim().toLowerCase();
+      const letra = alfabeto[indiceAtual].letra.toLowerCase();
+      if (palavra.length > 1 && palavra.startsWith(letra)) {
+        feedbackPalavra.textContent = `Ótimo! "${palavra}" começa com a letra "${letra.toUpperCase()}".`;
+        feedbackPalavra.style.color = 'var(--ok)'; earconOK(); falar(palavra);
+      } else {
+        feedbackPalavra.textContent = `Tente outra palavra que comece com a letra "${letra.toUpperCase()}".`;
+        feedbackPalavra.style.color = 'var(--error)'; earconERR();
+      }
+    });
+    document.getElementById('btnLerDigitado').addEventListener('click', () => {
+      const palavra = (inputPalavra.value || '').trim(); if (palavra) falar(palavra);
+    });
+
+    // Pergunta do quiz lida em voz alta
+    document.getElementById('btnFalarPergunta').addEventListener('click', async () => {
+      const l = alfabeto[indiceAtual].letra; await falar(`Qual é a letra correta? Escolha a letra ${l}`);
+    });
+
+    // Ler página atual (resumo guiado)
+    async function lerPagina(){
+      const item = alfabeto[indiceAtual];
+      await falar(`Letra do dia: ${item.letra}.`);
+      await falar(`Maiúscula: ${item.letra}. Minúscula: ${item.letra.toLowerCase()}.`);
+      await falar(`Exemplos: ${item.palavras.join(', ')}.`);
+      await falar('Vamos praticar: tente escolher a letra correta e escrever uma palavra que comece com esta letra.');
+    }
+
+    // Acessibilidade extra: fala ao focar/hover
+    document.addEventListener('mouseover', (e) => {
+      const t = e.target;
+      if (t.matches('#letraMaiuscula, #letraMinuscula')) falar(t.textContent);
+      if (t.matches('#palavrasExemplo .btn')) falar(t.textContent);
+      if (t.matches('#opcoesQuiz .btn')) falar(t.textContent);
+    });
+
+    // Teclado: setas mudam de letra; ESC desliga auto
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') document.getElementById('btnProximo').click();
+      if (e.key === 'ArrowLeft') document.getElementById('btnAnterior').click();
+      if (e.key === 'Escape') { stopFalar(); modoAuto = false; document.getElementById('btnAuto').setAttribute('aria-pressed','false'); }
+    });
+
+    // Inicialização após DOM pronto
+    document.addEventListener('DOMContentLoaded', () => {
+      carregarLetra();
+      popularSelectVozes();
+      // Dica de áudio após primeiro clique
+      const firstUserGesture = () => {
+        document.removeEventListener('click', firstUserGesture);
+        falar('Bem-vindo! Use os botões para ouvir, praticar e avançar. Você também pode ativar o modo automático.');
+      };
+      document.addEventListener('click', firstUserGesture);
+    });
+  </script>
+</body>
+</html>
